@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAGT — State-Aware Gas-Optimized Transaction Engine</title>
+<style>
+/* ── RESET & BASE ─────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:      #0A1628;
+  --bg2:     #0D1F35;
+  --card:    #112240;
+  --card2:   #162A4A;
+  --border:  #1E3A5F;
+  --ac:      #00D4AA;
+  --ac2:     #4DA6FF;
+  --pu:      #9B72CF;
+  --am:      #FFB830;
+  --rd:      #FF5A5F;
+  --w:       #FFFFFF;
+  --wm:      #C8D8E8;
+  --wd:      #7A9AB8;
+  --glow:    rgba(0,212,170,0.15);
+}
+html{scroll-behavior:smooth;font-size:16px}
+body{background:var(--bg);color:var(--w);font-family:'Inter',system-ui,sans-serif;line-height:1.6;overflow-x:hidden}
+
+/* ── TYPOGRAPHY ───────────────────────────────────────── */
+h1{font-size:clamp(2.4rem,5vw,4rem);font-weight:900;letter-spacing:-0.02em}
+h2{font-size:clamp(1.6rem,3vw,2.4rem);font-weight:700;letter-spacing:-0.01em}
+h3{font-size:1.2rem;font-weight:600;color:var(--ac)}
+p{color:var(--wm);line-height:1.75;max-width:70ch}
+
+/* ── LAYOUT ───────────────────────────────────────────── */
+.container{max-width:1200px;margin:0 auto;padding:0 2rem}
+section{padding:6rem 0;position:relative}
+section:nth-child(even){background:var(--bg2)}
+
+/* ── NAV ─────────────────────────────────────────────── */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:1rem 2rem;
+    backdrop-filter:blur(20px);background:rgba(10,22,40,0.85);
+    border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between}
+.nav-brand{font-size:1.4rem;font-weight:900;color:var(--ac);letter-spacing:0.05em;text-decoration:none}
+.nav-links{display:flex;gap:1.5rem;list-style:none}
+.nav-links a{color:var(--wd);text-decoration:none;font-size:0.85rem;font-weight:500;
+             transition:color 0.2s}
+.nav-links a:hover{color:var(--ac)}
+
+/* ── ACCENT LINE ──────────────────────────────────────── */
+.accent-line{height:3px;width:60px;background:var(--ac);border-radius:2px;margin-bottom:1.5rem}
+.accent-line.wide{width:120px}
+
+/* ── HERO ─────────────────────────────────────────────── */
+#hero{min-height:100vh;display:flex;align-items:center;justify-content:center;
+      position:relative;overflow:hidden;padding-top:5rem}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+.hero-tag{display:inline-block;padding:0.3rem 0.9rem;background:rgba(0,212,170,0.1);
+          border:1px solid rgba(0,212,170,0.3);border-radius:100px;
+          font-size:0.8rem;font-weight:600;color:var(--ac);letter-spacing:0.08em;
+          text-transform:uppercase;margin-bottom:1.5rem}
+.hero-title span{color:var(--ac)}
+.hero-sub{font-size:1.1rem;color:var(--wm);margin:1.5rem 0 2.5rem;max-width:55ch}
+.hero-cta{display:flex;gap:1rem;flex-wrap:wrap}
+.btn{padding:0.8rem 1.8rem;border-radius:8px;font-weight:600;font-size:0.95rem;
+     cursor:pointer;transition:all 0.2s;text-decoration:none;display:inline-block}
+.btn-primary{background:var(--ac);color:#0A1628}
+.btn-primary:hover{background:#00f0c8;transform:translateY(-2px)}
+.btn-outline{background:transparent;color:var(--ac);border:1.5px solid var(--ac)}
+.btn-outline:hover{background:rgba(0,212,170,0.1)}
+
+/* hero stats */
+.hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+           padding:1.4rem 1.2rem;position:relative;overflow:hidden;
+           transition:transform 0.2s,border-color 0.2s}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--ac)}
+.stat-card.ac2::before{background:var(--ac2)}
+.stat-card.pu::before{background:var(--pu)}
+.stat-card.am::before{background:var(--am)}
+.stat-card:hover{transform:translateY(-3px);border-color:var(--ac)}
+.stat-val{font-size:2rem;font-weight:900;color:var(--w)}
+.stat-unit{font-size:1rem;color:var(--ac);font-weight:700}
+.stat-lbl{font-size:0.8rem;color:var(--wd);margin-top:0.3rem}
+
+/* dot grid bg */
+.dot-grid{position:absolute;inset:0;
+  background-image:radial-gradient(circle,rgba(0,212,170,0.12) 1px,transparent 1px);
+  background-size:32px 32px;pointer-events:none;z-index:0}
+.hero-content{position:relative;z-index:1}
+
+/* ── SECTION HEADER ───────────────────────────────────── */
+.sec-head{margin-bottom:3rem}
+.sec-label{font-size:0.75rem;font-weight:700;color:var(--ac);letter-spacing:0.12em;
+           text-transform:uppercase;margin-bottom:0.75rem}
+.sec-title{font-size:clamp(1.6rem,3vw,2.2rem);font-weight:800;color:var(--w);
+           margin-bottom:1rem}
+.sec-sub{font-size:1rem;color:var(--wd);max-width:65ch}
+
+/* ── THREE PILLARS ────────────────────────────────────── */
+.pillars-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem}
+.pillar-card{background:var(--card);border:1px solid var(--border);border-radius:16px;
+             padding:2rem;position:relative;overflow:hidden;transition:all 0.25s}
+.pillar-card:hover{transform:translateY(-4px);border-color:var(--ac)}
+.pillar-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;
+             justify-content:center;font-size:1.6rem;margin-bottom:1.2rem}
+.pillar-icon.gas{background:rgba(0,212,170,0.15)}
+.pillar-icon.speed{background:rgba(77,166,255,0.15)}
+.pillar-icon.conc{background:rgba(155,114,207,0.15)}
+.pillar-title{font-size:1.15rem;font-weight:700;margin-bottom:0.5rem}
+.pillar-desc{font-size:0.9rem;color:var(--wd);line-height:1.65;margin-bottom:1rem}
+.pillar-metric{font-size:1.5rem;font-weight:900;color:var(--w)}
+.pillar-metric span{font-size:0.85rem;color:var(--wd);font-weight:400}
+
+/* ── FORMULA BOXES ────────────────────────────────────── */
+.formula-box{background:rgba(0,212,170,0.05);border:1px solid rgba(0,212,170,0.2);
+             border-left:3px solid var(--ac);border-radius:0 8px 8px 0;
+             padding:1rem 1.4rem;margin:1rem 0;font-family:'Fira Code',monospace;
+             font-size:0.9rem;color:var(--ac2);overflow-x:auto}
+
+/* ── FIELD TABLE ──────────────────────────────────────── */
+.field-table{width:100%;border-collapse:collapse;margin:2rem 0}
+.field-table th{background:var(--card2);color:var(--ac);font-size:0.8rem;
+                font-weight:700;text-transform:uppercase;letter-spacing:0.06em;
+                padding:0.75rem 1rem;text-align:left;border-bottom:1px solid var(--border)}
+.field-table td{padding:0.75rem 1rem;font-size:0.875rem;color:var(--wm);
+                border-bottom:1px solid rgba(30,58,95,0.5)}
+.field-table tr:hover td{background:rgba(0,212,170,0.04)}
+.tag{display:inline-block;padding:0.2rem 0.6rem;border-radius:4px;
+     font-size:0.75rem;font-weight:700}
+.tag-good{background:rgba(0,212,170,0.15);color:var(--ac)}
+.tag-bad{background:rgba(255,90,95,0.15);color:var(--rd)}
+.tag-mid{background:rgba(255,184,48,0.15);color:var(--am)}
+
+/* ── COMPARISON CARDS ─────────────────────────────────── */
+.compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem}
+.compare-card{background:var(--card);border:1px solid var(--border);border-radius:14px;
+              padding:1.8rem;transition:all 0.25s}
+.compare-card.highlight{border-color:var(--ac);box-shadow:0 0 30px var(--glow)}
+.compare-card:hover{transform:translateY(-3px)}
+.sys-name{font-size:1.1rem;font-weight:800;margin-bottom:0.3rem}
+.sys-sub{font-size:0.8rem;color:var(--wd);margin-bottom:1.2rem}
+.sys-metric{display:flex;justify-content:space-between;align-items:center;
+            padding:0.45rem 0;border-bottom:1px solid rgba(30,58,95,0.4);font-size:0.875rem}
+.sys-metric:last-child{border:none}
+.sys-metric .key{color:var(--wd)}
+.sys-metric .val{font-weight:600}
+.verdict{margin-top:1rem;padding:0.6rem 0.9rem;border-radius:6px;
+         font-size:0.8rem;font-weight:600;text-align:center}
+.verdict.win{background:rgba(0,212,170,0.12);color:var(--ac)}
+.verdict.mid{background:rgba(255,184,48,0.12);color:var(--am)}
+.verdict.los{background:rgba(255,90,95,0.12);color:var(--rd)}
+
+/* ── SECURITY SECTION ─────────────────────────────────── */
+.security-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start}
+.security-layers{display:flex;flex-direction:column;gap:0.75rem}
+.sec-layer{border:1px solid;border-radius:10px;padding:1rem 1.4rem;
+           display:flex;justify-content:space-between;align-items:center;transition:all 0.2s}
+.sec-layer:hover{transform:translateX(4px)}
+.sec-layer.l1{border-color:var(--ac);background:rgba(0,212,170,0.07)}
+.sec-layer.l2{border-color:var(--ac2);background:rgba(77,166,255,0.07)}
+.sec-layer.priv{border-color:var(--am);background:rgba(255,184,48,0.07)}
+.sec-layer.l3{border-color:var(--pu);background:rgba(155,114,207,0.07)}
+.sec-layer .layer-name{font-weight:700}
+.sec-layer .layer-note{font-size:0.8rem;color:var(--wd)}
+.proof-badge{padding:0.25rem 0.6rem;border-radius:4px;font-size:0.75rem;font-weight:700}
+
+/* ── CANTON ───────────────────────────────────────────── */
+.canton-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem}
+.canton-formula{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:2rem}
+
+/* ── CHARTS ───────────────────────────────────────────── */
+.chart-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem;margin-top:2rem}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem}
+.bar-chart{display:flex;flex-direction:column;gap:0.6rem;margin-top:1rem}
+.bar-row{display:flex;align-items:center;gap:0.75rem;font-size:0.82rem}
+.bar-row .label{width:80px;color:var(--wd);text-align:right;flex-shrink:0}
+.bar-track{flex:1;background:rgba(255,255,255,0.06);border-radius:4px;height:22px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;display:flex;align-items:center;
+          padding-left:6px;font-size:0.75rem;font-weight:700;color:#0A1628;
+          transition:width 1.2s ease;white-space:nowrap;overflow:hidden}
+.bar-val{width:60px;text-align:right;font-weight:700;flex-shrink:0}
+
+/* ── TIMELINE ─────────────────────────────────────────── */
+.timeline{position:relative;padding-left:2rem}
+.timeline::before{content:'';position:absolute;left:0;top:0;bottom:0;
+                  width:2px;background:linear-gradient(to bottom,var(--ac),var(--pu))}
+.tl-item{position:relative;margin-bottom:2rem;padding-left:1rem}
+.tl-item::before{content:'';position:absolute;left:-1.6rem;top:0.4rem;
+                 width:12px;height:12px;border-radius:50%;background:var(--ac);
+                 box-shadow:0 0 0 3px rgba(0,212,170,0.2)}
+.tl-label{font-size:0.75rem;color:var(--ac);font-weight:700;text-transform:uppercase;
+          letter-spacing:0.08em;margin-bottom:0.3rem}
+.tl-title{font-weight:700;margin-bottom:0.4rem}
+.tl-desc{font-size:0.9rem;color:var(--wd)}
+
+/* ── CALLOUT ──────────────────────────────────────────── */
+.callout{border:1px solid rgba(0,212,170,0.25);border-left:4px solid var(--ac);
+         border-radius:0 12px 12px 0;background:rgba(0,212,170,0.05);
+         padding:1.2rem 1.6rem;margin:2rem 0}
+.callout p{max-width:100%;font-size:0.95rem;color:var(--wm)}
+.callout .callout-label{font-size:0.75rem;font-weight:700;color:var(--ac);
+                         text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem}
+
+/* ── FOOTER ───────────────────────────────────────────── */
+footer{background:var(--bg);border-top:1px solid var(--border);padding:3rem 2rem;
+       text-align:center}
+footer p{color:var(--wd);font-size:0.875rem}
+
+/* ── ANIMATIONS ───────────────────────────────────────── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{opacity:0;animation:fadeUp 0.65s ease forwards}
+.fade-up.d1{animation-delay:0.1s}.fade-up.d2{animation-delay:0.2s}
+.fade-up.d3{animation-delay:0.3s}.fade-up.d4{animation-delay:0.4s}
+
+/* ── RESPONSIVE ───────────────────────────────────────── */
+@media(max-width:768px){
+  .hero-grid,.pillars-grid{grid-template-columns:1fr}
+  .compare-grid{grid-template-columns:1fr}
+  .security-grid,.canton-grid{grid-template-columns:1fr}
+  .chart-row{grid-template-columns:1fr}
+  nav .nav-links{display:none}
+}
+
+/* ── PROGRESS BAR ─────────────────────────────────────── */
+#progress{position:fixed;top:0;left:0;height:2px;background:var(--ac);
+          z-index:200;transition:width 0.1s}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-brand">SAGT</a>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#pillars">Pillars</a></li>
+    <li><a href="#compression">Compression</a></li>
+    <li><a href="#canton">Canton</a></li>
+    <li><a href="#comparisons">Comparisons</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#sagt-p">SAGT-P</a></li>
+  </ul>
+</nav>
+
+<!-- ══ HERO ══════════════════════════════════════════════ -->
+<section id="hero">
+  <div class="dot-grid"></div>
+  <div class="container hero-content">
+    <div class="hero-grid">
+      <div>
+        <div class="hero-tag fade-up">IEEE Blockchain 2026</div>
+        <h1 class="fade-up d1"><span>SAGT</span></h1>
+        <h2 class="fade-up d2" style="color:var(--wm);font-weight:400;font-size:1.4rem;margin-top:0.5rem">
+          State-Aware Gas-Optimized<br>Transaction Engine
+        </h2>
+        <p class="hero-sub fade-up d3">
+          The first ZK rollup purpose-built for institutional finance.
+          Per-field median compression across all 8 numeric transaction fields.
+          Direct Ethereum L1 settlement. 2,601 TPS. 71.5% gas reduction.
+        </p>
+        <div class="hero-cta fade-up d4">
+          <a href="#pillars" class="btn btn-primary">Explore Architecture →</a>
+          <a href="#comparisons" class="btn btn-outline">System Comparisons</a>
+        </div>
+      </div>
+      <div class="hero-stats fade-up d3">
+        <div class="stat-card">
+          <div class="stat-val">2,601<span class="stat-unit"> TPS</span></div>
+          <div class="stat-lbl">Sustained throughput<br>8-lane CAS parallelism</div>
+        </div>
+        <div class="stat-card ac2">
+          <div class="stat-val" style="color:var(--ac2)">71.5<span class="stat-unit">%</span></div>
+          <div class="stat-lbl">Gas reduction<br>Full 271-byte institutional TX</div>
+        </div>
+        <div class="stat-card pu">
+          <div class="stat-val" style="color:var(--pu)">330<span class="stat-unit">ms</span></div>
+          <div class="stat-lbl">ZK proof generation<br>1,024 transactions/batch</div>
+        </div>
+        <div class="stat-card am">
+          <div class="stat-val" style="color:var(--am)">53,375<span class="stat-unit"> TPS</span></div>
+          <div class="stat-lbl">SAGT-P (future)<br>25 partitions, Supernova IVC</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PROBLEM ════════════════════════════════════════════ -->
+<section id="problem">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">The Problem</div>
+      <h2 class="sec-title">$9.6 Trillion Settled Daily — With Broken Technology</h2>
+      <p class="sec-sub">Global institutional settlement requires three properties simultaneously. No existing system provides all three.</p>
+    </div>
+
+    <div class="chart-row">
+      <div class="chart-card">
+        <h3>TPS at Institutional Scale</h3>
+        <p style="font-size:0.82rem;color:var(--wd);margin:0.5rem 0 0.5rem">Throughput comparison across systems</p>
+        <div class="bar-chart" id="tps-chart">
+          <div class="bar-row"><span class="label">SAGT</span><div class="bar-track"><div class="bar-fill" style="width:70%;background:var(--ac)">2,601</div></div></div>
+          <div class="bar-row"><span class="label">Solana</span><div class="bar-track"><div class="bar-fill" style="width:77%;background:var(--wd)">2,836</div></div></div>
+          <div class="bar-row"><span class="label">Besu</span><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--am)">2,200</div></div></div>
+          <div class="bar-row"><span class="label">Canton</span><div class="bar-track"><div class="bar-fill" style="width:26%;background:var(--rd)">950</div></div></div>
+          <div class="bar-row"><span class="label">zkSync</span><div class="bar-track"><div class="bar-fill" style="width:10%;background:var(--pu)">350</div></div></div>
+          <div class="bar-row"><span class="label">Arbitrum</span><div class="bar-track"><div class="bar-fill" style="width:7%;background:var(--ac2)">250</div></div></div>
+        </div>
+        <p style="font-size:0.72rem;color:var(--wd);margin-top:0.8rem">Source: L2Beat 2024; Helius Q4 2024; Digital Asset 2023</p>
+      </div>
+
+      <div class="chart-card">
+        <h3>Failure Rate (%)</h3>
+        <p style="font-size:0.82rem;color:var(--wd);margin:0.5rem 0 0.5rem">Lower is better — institutional tolerance: &lt;0.1%</p>
+        <div class="bar-chart">
+          <div class="bar-row"><span class="label">SAGT</span><div class="bar-track"><div class="bar-fill" style="width:2%;background:var(--ac)">0.08%</div></div></div>
+          <div class="bar-row"><span class="label">Besu</span><div class="bar-track"><div class="bar-fill" style="width:1.3%;background:var(--am)">0.05%</div></div></div>
+          <div class="bar-row"><span class="label">Canton</span><div class="bar-track"><div class="bar-fill" style="width:0.8%;background:var(--pu)">0.03%</div></div></div>
+          <div class="bar-row"><span class="label">zkSync</span><div class="bar-track"><div class="bar-fill" style="width:5.3%;background:var(--ac2)">0.21%</div></div></div>
+          <div class="bar-row"><span class="label">Arbitrum</span><div class="bar-track"><div class="bar-fill" style="width:11%;background:var(--wm)">0.45%</div></div></div>
+          <div class="bar-row"><span class="label">Solana</span><div class="bar-track"><div class="bar-fill" style="width:97%;background:var(--rd)">3.87%</div></div></div>
+        </div>
+        <p style="font-size:0.72rem;color:var(--wd);margin-top:0.8rem">Source: L2Beat 2024; Helius RPC Q4 2024; this work</p>
+      </div>
+
+      <div class="chart-card">
+        <h3>Hours to Settle 100M TX</h3>
+        <p style="font-size:0.82rem;color:var(--wd);margin:0.5rem 0 0.5rem">Operational consequence of throughput cap</p>
+        <div class="bar-chart">
+          <div class="bar-row"><span class="label">SAGT-P</span><div class="bar-track"><div class="bar-fill" style="width:2%;background:var(--ac)">0.5h</div></div></div>
+          <div class="bar-row"><span class="label">SAGT</span><div class="bar-track"><div class="bar-fill" style="width:37%;background:var(--ac2)">10.7h</div></div></div>
+          <div class="bar-row"><span class="label">Solana</span><div class="bar-track"><div class="bar-fill" style="width:34%;background:var(--wd)">9.8h</div></div></div>
+          <div class="bar-row"><span class="label">Besu</span><div class="bar-track"><div class="bar-fill" style="width:44%;background:var(--am)">12.6h</div></div></div>
+          <div class="bar-row"><span class="label">Arbitrum</span><div class="bar-track"><div class="bar-fill" style="width:70%;background:var(--pu)">111h</div></div></div>
+          <div class="bar-row"><span class="label">Canton</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--rd)">29.2h</div></div></div>
+        </div>
+        <p style="font-size:0.72rem;color:var(--wd);margin-top:0.8rem">Source: Derived from published TPS benchmarks</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ THREE PILLARS ═════════════════════════════════════ -->
+<section id="pillars">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">Architecture</div>
+      <h2 class="sec-title">Three Hardware Co-Designed Pillars</h2>
+      <p class="sec-sub">Gas, Speed, and Concurrency — optimised together around the same CPU primitives.</p>
+    </div>
+
+    <div class="pillars-grid">
+      <div class="pillar-card">
+        <div class="pillar-icon gas">⬡</div>
+        <h3 class="pillar-title">Pillar 1 — Gas</h3>
+        <p class="pillar-desc">Per-field median delta encoding. Each of 8 numeric transaction fields is compressed against its own independently computed batch median. EIP-2028 gas rule: 16 gas/nonzero, 4 gas/zero byte.</p>
+        <div class="formula-box">Ṽ_f = median({tx_i.field_f})<br>δ_{f,i} = tx_i.f − Ṽ_f<br>Sumcheck: Σtx_i.f = n·Ṽ_f + Σδ_{f,i}</div>
+        <div class="pillar-metric">71.5% <span>gas reduction on full 271B TX</span></div>
+      </div>
+
+      <div class="pillar-card">
+        <div class="pillar-icon speed" style="color:var(--ac2)">⚡</div>
+        <h3 class="pillar-title" style="color:var(--ac2)">Pillar 2 — Speed</h3>
+        <p class="pillar-desc">64-byte cache-line aligned Verkle state trees. Every state node fits exactly in one CPU cache line. Single fetch. No DRAM wait. Compile-time enforcement via Rust <code>repr(C, align(64))</code>.</p>
+        <div class="formula-box" style="border-color:rgba(77,166,255,0.3);color:var(--ac2)">#[repr(C, align(64))]<br>struct VerkleNode { // exactly 64 bytes<br>  state_root: [u8;32], // 32B<br>  children:   [u8;24], // 24B<br>  cas_guard:  u8,      // 1B epoch+lane<br>  _pad:       [u8;7],  // padding<br>}</div>
+        <div class="pillar-metric" style="color:var(--ac2)">1.1 ns <span>state access vs 94.8 ns (Arbitrum)</span></div>
+      </div>
+
+      <div class="pillar-card">
+        <div class="pillar-icon conc" style="color:var(--pu)">⚙</div>
+        <h3 class="pillar-title" style="color:var(--pu)">Pillar 3 — Concurrency</h3>
+        <p class="pillar-desc">5-bit CAS guard on every Verkle node. Epoch (2 bits) detects stale writes. Lane_id (3 bits) enforces ownership. CPU resolves conflicts via LOCK CMPXCHG — one hardware instruction.</p>
+        <div class="formula-box" style="border-color:rgba(155,114,207,0.3);color:var(--pu)">Guard: [reserved:3][epoch:2][lane_id:3]<br>compare_exchange(<br>  expected, new_guard,<br>  Ordering::AcqRel  // memory fence<br>) // 1-2 nanoseconds</div>
+        <div class="pillar-metric" style="color:var(--pu)">1-2 ns <span>conflict resolution — 5,000× faster than mutex</span></div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:2.5rem">
+      <div class="callout-label">MAD Gate — Automatic Fail-Safe</div>
+      <p>If the batch coefficient of variation CV = σ/μ exceeds 0.5, SAGT switches to Mode A: compression disabled, 960 TPS floor, atomic buffer flush — zero transaction loss. Calibrated to the USDC depeg event of May 2022 where CV spiked to 8.0. Mode B (full compression) resumes after 10 consecutive stable batches.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 271-BYTE COMPRESSION ═══════════════════════════════ -->
+<section id="compression">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">The Core Insight</div>
+      <h2 class="sec-title">Institutional Transactions Are 271 Bytes — SAGT Compresses 223 of Them</h2>
+      <p class="sec-sub">Existing ZK rollups compress 0 bytes. Every field has its own distribution — each needs its own median centroid.</p>
+    </div>
+
+    <table class="field-table">
+      <thead>
+        <tr>
+          <th>Field Group</th><th>Raw Size</th><th>Strategy</th>
+          <th>Compressed</th><th>Saving</th><th>Why it works</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Sender + Receiver Address</td><td>40B</td><td>TPT 9-bit pointer (69.5% hit)</td><td>8.2B</td><td><span class="tag tag-good">80%</span></td><td>Institutional flows follow Zipf s=1.07 [VL19]</td></tr>
+        <tr><td>BIC codes (×2)</td><td>22B</td><td>4-bit batch lookup (95% hit)</td><td>2.0B</td><td><span class="tag tag-good">91%</span></td><td>Top-16 BICs cover 95% of institutional volume</td></tr>
+        <tr><td>LEI codes (×2)</td><td>40B</td><td>5-bit batch lookup (90% hit)</td><td>4.4B</td><td><span class="tag tag-good">89%</span></td><td>Top-32 LEIs cover 90% of institutional entities</td></tr>
+        <tr><td>Transaction Amount</td><td>8B</td><td>Per-field median delta</td><td>1.5B</td><td><span class="tag tag-good">64%</span></td><td>CV ≈ 0.30 — tight around corridor typical value</td></tr>
+        <tr><td>FX Exchange Rate</td><td>8B</td><td>Per-field median delta</td><td>1.5B</td><td><span class="tag tag-good">75%</span></td><td>CV ≈ 0.002 — EUR/USD varies &lt;0.2% per batch</td></tr>
+        <tr><td>Fee Amount</td><td>8B</td><td>Per-field median delta</td><td>1.5B</td><td><span class="tag tag-good">74%</span></td><td>CV ≈ 0.08 — very tight per corridor</td></tr>
+        <tr><td>ISIN + CUSIP</td><td>21B</td><td>4-bit batch lookup</td><td>2.0B</td><td><span class="tag tag-good">90%</span></td><td>Repo batch: typically only 3-8 distinct ISINs</td></tr>
+        <tr><td>Settlement + Value + Trade Date</td><td>12B</td><td>T+2 delta rule</td><td>1.0B</td><td><span class="tag tag-good">87%</span></td><td>Most transactions share the same settlement date</td></tr>
+        <tr style="background:rgba(255,90,95,0.04)">
+          <td><strong>TX_ID + Instruction_ID</strong></td><td>48B</td><td>CANNOT COMPRESS</td>
+          <td>48B</td><td><span class="tag tag-bad">0%</span></td>
+          <td>Unique random hashes — no statistical structure</td>
+        </tr>
+        <tr style="background:rgba(0,212,170,0.06)">
+          <td><strong>TOTAL</strong></td><td><strong>271B</strong></td><td>Per-field + lookups + deltas</td>
+          <td><strong>~82B</strong></td><td><span class="tag tag-good">71.5%</span></td>
+          <td><strong>Gas: 3,686 → ~980 gwei per transaction</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <div class="callout-label">Incompressible Floor</div>
+      <p>Transaction ID (32B) + Instruction ID (16B) = 48 bytes × 16 gas = <strong style="color:var(--rd)">768 gwei minimum per transaction</strong>. These are unique random hashes — no compression scheme can change this. This floor exists for every system. SAGT is the only system that compresses everything else.</p>
+    </div>
+
+    <div style="margin-top:2.5rem">
+      <h3 style="margin-bottom:1rem">Gas Reduction by Asset Class</h3>
+      <div class="bar-chart" style="max-width:600px">
+        <div class="bar-row"><span class="label" style="width:120px">USDT/USDC</span><div class="bar-track"><div class="bar-fill" style="width:71.7%;background:var(--ac)">71.7%</div></div></div>
+        <div class="bar-row"><span class="label" style="width:120px">FX Settle</span><div class="bar-track"><div class="bar-fill" style="width:72.9%;background:var(--ac2)">72.9%</div></div></div>
+        <div class="bar-row"><span class="label" style="width:120px">Repo</span><div class="bar-track"><div class="bar-fill" style="width:70.5%;background:var(--pu)">70.5%</div></div></div>
+        <div class="bar-row"><span class="label" style="width:120px">Bond</span><div class="bar-track"><div class="bar-fill" style="width:69.7%;background:var(--am)">69.7%</div></div></div>
+        <div class="bar-row"><span class="label" style="width:120px">JPM Coin</span><div class="bar-track"><div class="bar-fill" style="width:73.5%;background:var(--ac)">73.5%</div></div></div>
+      </div>
+      <p style="font-size:0.78rem;color:var(--wd);margin-top:0.8rem">Source: Simulation calibrated to Ferretti 2020 [USDT], BIS 2022 [FX], ICMA 2024 [Repo/Bond], Digital Asset 2023 [JPM Coin]</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══ CANTON ═════════════════════════════════════════════ -->
+<section id="canton">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">System Analysis</div>
+      <h2 class="sec-title">Canton Network: Why 950 TPS is Structural — Not a Bug</h2>
+      <p class="sec-sub">Canton was the right design for 2019. The context has changed. The architecture has not.</p>
+    </div>
+
+    <div class="canton-grid">
+      <div>
+        <h3 style="margin-bottom:1.2rem">The O(n) Synchronizer Problem</h3>
+        <p style="margin-bottom:1rem">Every transaction from every participant — JPMorgan, Goldman, Citibank — queues through one sequential synchronizer. Think of it as one doorman checking every guest one at a time, no matter how many banks are inside.</p>
+        <div class="canton-formula">
+          <div class="formula-box">TPS(n) = 1800 / (1 + n × 0.038)
+<br>At n=30:  TPS = 1800/2.14 = 950  ← ceiling
+<br>At n=50:  TPS = 1800/2.90 = 620  ← keeps falling</div>
+          <p style="font-size:0.82rem;color:var(--wd);margin-top:0.8rem">Source: Digital Asset Canton Network Technical Report 2023</p>
+        </div>
+        <p style="margin-top:1rem">Parallelising the synchronizer requires consensus — either centralised (recreating the bottleneck) or decentralised (rebuilding a blockchain). Adding ZK proofs requires seeing transaction content — breaking Canton's privacy model. The ceiling is permanent.</p>
+
+        <div class="callout" style="margin-top:1.5rem">
+          <div class="callout-label">The Verification Gap</div>
+          <p>Canton verifies <strong style="color:var(--am)">hash ordering</strong> — not trade logic. A compromised node posts the hash of an invalid trade. The synchronizer accepts it. Detection requires post-hoc reconciliation — hours or days later. SAGT's ZK sumcheck makes fraud impossible, not just detectable.</p>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin-bottom:1.2rem">Daily Capacity vs Global Reality</h3>
+        <div class="bar-chart" style="gap:0.8rem">
+          <div class="bar-row"><span class="label" style="width:100px">FX Spot</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--ac2)">6,400M/day</div></div></div>
+          <div class="bar-row"><span class="label" style="width:100px">Repo</span><div class="bar-track"><div class="bar-fill" style="width:37%;background:var(--pu)">2,400M</div></div></div>
+          <div class="bar-row"><span class="label" style="width:100px">Bond</span><div class="bar-track"><div class="bar-fill" style="width:13%;background:var(--am)">850M</div></div></div>
+          <div class="bar-row"><span class="label" style="width:100px">Canton max</span><div class="bar-track"><div class="bar-fill" style="width:1.3%;background:var(--rd)">82M</div></div></div>
+          <div class="bar-row"><span class="label" style="width:100px">SAGT</span><div class="bar-track"><div class="bar-fill" style="width:3.5%;background:var(--ac)">225M</div></div></div>
+          <div class="bar-row"><span class="label" style="width:100px">SAGT-P</span><div class="bar-track"><div class="bar-fill" style="width:72%;background:var(--ac)">4.6B/day</div></div></div>
+        </div>
+        <p style="font-size:0.78rem;color:var(--wd);margin-top:0.8rem">Source: BIS Triennial Survey 2022 (FX); ICMA 2024 (Repo/Bond); Digital Asset 2023 (Canton)</p>
+
+        <div style="margin-top:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+            <div style="font-size:1.6rem;font-weight:900;color:var(--rd)">1.3%</div>
+            <div style="font-size:0.8rem;color:var(--wd)">Canton covers<br>of FX alone</div>
+          </div>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+            <div style="font-size:1.6rem;font-weight:900;color:var(--ac)">48%</div>
+            <div style="font-size:0.8rem;color:var(--wd)">SAGT-P covers<br>global settlement</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ COMPARISONS ════════════════════════════════════════ -->
+<section id="comparisons">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">Honest Comparison</div>
+      <h2 class="sec-title">Each System on Its Own Correct Metrics</h2>
+      <p class="sec-sub">A single gas/TPS table misrepresents systems with different architectures. Solana, Canton, and Besu are compared on what actually matters for each.</p>
+    </div>
+
+    <div style="background:rgba(77,166,255,0.08);border:1px solid rgba(77,166,255,0.2);border-radius:10px;padding:1rem 1.4rem;margin-bottom:2rem">
+      <strong style="color:var(--ac2)">Note on gas comparison:</strong>
+      <span style="color:var(--wm);font-size:0.9rem"> Solana uses per-signature fees (5,000 lamports) — not per-byte calldata. Canton and Besu are private chains with no L1 gas. Gas comparison applies only to Ethereum L2 systems sharing the EIP-2028 model.</span>
+    </div>
+
+    <div class="compare-grid">
+      <div class="compare-card highlight">
+        <div class="sys-name" style="color:var(--ac)">SAGT</div>
+        <div class="sys-sub">ZK Rollup on Ethereum L1</div>
+        <div class="sys-metric"><span class="key">TPS</span><span class="val" style="color:var(--ac)">2,601 ± 180</span></div>
+        <div class="sys-metric"><span class="key">Gas (gwei)</span><span class="val" style="color:var(--ac)">~980</span></div>
+        <div class="sys-metric"><span class="key">Failure rate</span><span class="val" style="color:var(--ac)">0.079%</span></div>
+        <div class="sys-metric"><span class="key">ZK proof</span><span class="val" style="color:var(--ac)">330ms on L1</span></div>
+        <div class="sys-metric"><span class="key">Settlement</span><span class="val" style="color:var(--ac)">L1 permanent</span></div>
+        <div class="sys-metric"><span class="key">Compress fields?</span><span class="val" style="color:var(--ac)">All 8 numeric</span></div>
+        <div class="verdict win">Best-in-class ZK + throughput</div>
+      </div>
+
+      <div class="compare-card">
+        <div class="sys-name" style="color:var(--rd)">Canton</div>
+        <div class="sys-sub">Private consortium (Digital Asset)</div>
+        <div class="sys-metric"><span class="key">TPS</span><span class="val" style="color:var(--rd)">950 (ceiling)</span></div>
+        <div class="sys-metric"><span class="key">Gas</span><span class="val">N/A — private chain</span></div>
+        <div class="sys-metric"><span class="key">Verification</span><span class="val" style="color:var(--am)">Hash only</span></div>
+        <div class="sys-metric"><span class="key">ZK proof</span><span class="val" style="color:var(--rd)">None</span></div>
+        <div class="sys-metric"><span class="key">Settlement</span><span class="val" style="color:var(--am)">Private ledger</span></div>
+        <div class="sys-metric"><span class="key">Scales with n?</span><span class="val" style="color:var(--rd)">No — O(n) decay</span></div>
+        <div class="verdict los">950 TPS structural ceiling</div>
+      </div>
+
+      <div class="compare-card">
+        <div class="sys-name" style="color:var(--am)">Besu</div>
+        <div class="sys-sub">Hyperledger private chain (IBFT 2.0)</div>
+        <div class="sys-metric"><span class="key">TPS</span><span class="val" style="color:var(--am)">2,200 ± 200</span></div>
+        <div class="sys-metric"><span class="key">Gas</span><span class="val">N/A — private chain</span></div>
+        <div class="sys-metric"><span class="key">Failure rate</span><span class="val" style="color:var(--ac)">0.051%</span></div>
+        <div class="sys-metric"><span class="key">ZK proof</span><span class="val" style="color:var(--rd)">None — IBFT trust</span></div>
+        <div class="sys-metric"><span class="key">Settlement</span><span class="val" style="color:var(--am)">Private ledger</span></div>
+        <div class="sys-metric"><span class="key">Best for</span><span class="val">Internal settlement</span></div>
+        <div class="verdict mid">Great for internal; not cross-institution</div>
+      </div>
+
+      <div class="compare-card">
+        <div class="sys-name" style="color:#10B981">Solana</div>
+        <div class="sys-sub">High-throughput L1 (Sealevel)</div>
+        <div class="sys-metric"><span class="key">TPS</span><span class="val" style="color:#10B981">2,836 ± 650</span></div>
+        <div class="sys-metric"><span class="key">Gas model</span><span class="val" style="color:var(--am)">Per-signature — different</span></div>
+        <div class="sys-metric"><span class="key">Failure rate</span><span class="val" style="color:var(--rd)">3.870%</span></div>
+        <div class="sys-metric"><span class="key">Drops @100M TX</span><span class="val" style="color:var(--rd)">4,256,890</span></div>
+        <div class="sys-metric"><span class="key">Settlement</span><span class="val" style="color:var(--rd)">Pruned ~2 days</span></div>
+        <div class="sys-metric"><span class="key">ZK proof</span><span class="val" style="color:var(--rd)">None</span></div>
+        <div class="verdict los">3.87% failure — unacceptable for institutions</div>
+      </div>
+
+      <div class="compare-card">
+        <div class="sys-name" style="color:var(--pu)">zkSync Era</div>
+        <div class="sys-sub">ZK Rollup on Ethereum L1</div>
+        <div class="sys-metric"><span class="key">TPS</span><span class="val">350 ± 55</span></div>
+        <div class="sys-metric"><span class="key">Gas</span><span class="val" style="color:var(--rd)">3,686 gwei</span></div>
+        <div class="sys-metric"><span class="key">ZK proof</span><span class="val" style="color:var(--am)">3,200ms on L1</span></div>
+        <div class="sys-metric"><span class="key">Field compress?</span><span class="val" style="color:var(--rd)">No</span></div>
+        <div class="sys-metric"><span class="key">Settlement</span><span class="val" style="color:var(--ac)">L1 ZK</span></div>
+        <div class="sys-metric"><span class="key">vs SAGT proof</span><span class="val" style="color:var(--rd)">9.7× slower</span></div>
+        <div class="verdict mid">Same L1 security — 9.7× slower proof</div>
+      </div>
+
+      <div class="compare-card">
+        <div class="sys-name" style="color:var(--ac2)">Arbitrum</div>
+        <div class="sys-sub">Optimistic Rollup on Ethereum L1</div>
+        <div class="sys-metric"><span class="key">TPS</span><span class="val">250 ± 40</span></div>
+        <div class="sys-metric"><span class="key">Gas</span><span class="val" style="color:var(--rd)">3,686 gwei</span></div>
+        <div class="sys-metric"><span class="key">Proof type</span><span class="val" style="color:var(--am)">Optimistic</span></div>
+        <div class="sys-metric"><span class="key">Field compress?</span><span class="val" style="color:var(--rd)">No</span></div>
+        <div class="sys-metric"><span class="key">vs SAGT gas</span><span class="val" style="color:var(--rd)">3.8× more</span></div>
+        <div class="sys-metric"><span class="key">vs SAGT TPS</span><span class="val" style="color:var(--rd)">10× slower</span></div>
+        <div class="verdict los">Most widely used — but far from institutional needs</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ SECURITY ════════════════════════════════════════════ -->
+<section id="security">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">Security Architecture</div>
+      <h2 class="sec-title">Why SAGT Stays on L1 — The Proof Edge</h2>
+      <p class="sec-sub">The ZK proof on Ethereum L1 is not just a cost item. It is the core value proposition for institutional settlement.</p>
+    </div>
+
+    <div class="security-grid">
+      <div>
+        <h3 style="margin-bottom:1.2rem">Settlement Layer Hierarchy</h3>
+        <div class="security-layers">
+          <div class="sec-layer l1">
+            <div>
+              <div class="layer-name" style="color:var(--ac)">Ethereum L1</div>
+              <div class="layer-note">ZK proof permanent. Verifiable by any node, anytime.</div>
+            </div>
+            <span class="proof-badge" style="background:rgba(0,212,170,0.15);color:var(--ac)">SAGT settles here</span>
+          </div>
+          <div class="sec-layer l2">
+            <div>
+              <div class="layer-name" style="color:var(--ac2)">L2 ZK Rollup — SAGT Engine</div>
+              <div class="layer-note">2,601 TPS, per-field compression, 330ms proof.</div>
+            </div>
+            <span class="proof-badge" style="background:rgba(77,166,255,0.15);color:var(--ac2)">Execution</span>
+          </div>
+          <div class="sec-layer priv">
+            <div>
+              <div class="layer-name" style="color:var(--am)">Private Chain — Canton / Besu</div>
+              <div class="layer-note">No L1 proof. Trust the consortium validators.</div>
+            </div>
+            <span class="proof-badge" style="background:rgba(255,184,48,0.15);color:var(--am)">No proof</span>
+          </div>
+          <div class="sec-layer l3">
+            <div>
+              <div class="layer-name" style="color:var(--pu)">L3 (hypothetical SAGT-v3)</div>
+              <div class="layer-note">100× cheaper but inherits L2 security. Not L1.</div>
+            </div>
+            <span class="proof-badge" style="background:rgba(155,114,207,0.15);color:var(--pu)">Future</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin-bottom:1.2rem">Three Security Mechanisms</h3>
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-label">Mechanism 1</div>
+            <div class="tl-title">ZK Sumcheck Identity</div>
+            <div class="tl-desc">For every field f: Σtx_i.f = n·Ṽ_f + Σδ_{f,i}. Any deviation — one unit — invalidates the proof. Fraud is computationally impossible, not just detectable post-hoc.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-label">Mechanism 2</div>
+            <div class="tl-title">DA Binding Check</div>
+            <div class="tl-desc">H_δ = Keccak256(delta_blob) is a public input. L1 verifier recomputes H_L1 = Keccak256(calldata) and checks equality before running the expensive Groth16 proof. Withheld data fails instantly.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-label">Mechanism 3</div>
+            <div class="tl-title">Window ID Sequence</div>
+            <div class="tl-desc">L1 enforces window_id == last_id + 1. No reusing old medians. No reference-frame attacks. Global sequence is auditable on L1 permanently.</div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="callout-label">The Proof Edge</div>
+          <p>Canton posts hashes — trust the consortium. zkSync posts ZK proofs to L1 at 3,200ms. SAGT posts ZK proofs to L1 at 330ms with 71.5% full-field compression. Same L1 security as zkSync. 9.7× faster proof. This advantage only holds if SAGT stays on L1.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ SAGT-P ══════════════════════════════════════════════ -->
+<section id="sagt-p">
+  <div class="container">
+    <div class="sec-head">
+      <div class="sec-label">Future Work</div>
+      <h2 class="sec-title">SAGT-P — Recursive ZK-DAG Settlement</h2>
+      <p class="sec-sub">25 institutional partitions. Supernova IVC. 53,375 TPS formally derived.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start">
+      <div>
+        <p style="margin-bottom:1.5rem">SAGT-P extends SAGT to 25 partitions using Supernova IVC — non-uniform incremental verifiable computation. Each partition handles a distinct asset class with its own optimised circuit size.</p>
+        <div class="formula-box">
+Ω_sync = 0.05 + 0.10 × (25-1)/25 = 0.146
+<br>T = 25 × 2,500 × (1 − 0.146) = 53,375 TPS
+<br>CI: [50,960 — 55,813] TPS  (MC N=10,000)
+        </div>
+        <p style="margin-top:1.2rem">Double-Anchor protocol: each cross-partition transaction is anchored in both the source and destination partition proofs simultaneously — atomic settlement with zero transaction loss, +5.2% latency overhead.</p>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1.5rem">
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+            <div style="font-size:1.8rem;font-weight:900;color:var(--ac)">53,375</div>
+            <div style="font-size:0.8rem;color:var(--wd)">TPS<br>formally derived</div>
+          </div>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+            <div style="font-size:1.8rem;font-weight:900;color:var(--ac2)">229ms</div>
+            <div style="font-size:0.8rem;color:var(--wd)">Proof time<br>Supernova amortises</div>
+          </div>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+            <div style="font-size:1.8rem;font-weight:900;color:var(--pu)">25</div>
+            <div style="font-size:0.8rem;color:var(--wd)">Partitions<br>asset classes</div>
+          </div>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+            <div style="font-size:1.8rem;font-weight:900;color:var(--am)">4.6B</div>
+            <div style="font-size:0.8rem;color:var(--wd)">TX/day<br>daily capacity</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin-bottom:1.2rem">Circuit Sizes by Asset Class</h3>
+        <div class="bar-chart" style="gap:0.75rem">
+          <div class="bar-row"><span class="label" style="width:90px">FX</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--ac)">12K constraints</div></div></div>
+          <div class="bar-row"><span class="label" style="width:90px">Equity</span><div class="bar-track"><div class="bar-fill" style="width:79%;background:var(--ac2)">9.5K</div></div></div>
+          <div class="bar-row"><span class="label" style="width:90px">Repo</span><div class="bar-track"><div class="bar-fill" style="width:71%;background:var(--pu)">8.5K</div></div></div>
+          <div class="bar-row"><span class="label" style="width:90px">Bond</span><div class="bar-track"><div class="bar-fill" style="width:50%;background:var(--am)">6K</div></div></div>
+          <div class="bar-row"><span class="label" style="width:90px">Other ×21</span><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--wd)">~7K avg</div></div></div>
+        </div>
+        <p style="font-size:0.78rem;color:var(--wd);margin-top:0.8rem">Non-uniform circuits reduce total proving cost vs uniform circuit approach. Source: Setty & Lee, Supernova IVC 2023.</p>
+
+        <div style="margin-top:1.5rem">
+          <h3 style="margin-bottom:1rem">Coverage vs Global Settlement Volumes</h3>
+          <div class="bar-chart" style="gap:0.75rem">
+            <div class="bar-row"><span class="label" style="width:100px">FX Spot</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--ac2)">6,400M TX/day</div></div></div>
+            <div class="bar-row"><span class="label" style="width:100px">Canton max</span><div class="bar-track"><div class="bar-fill" style="width:1.3%;background:var(--rd)">82M</div></div></div>
+            <div class="bar-row"><span class="label" style="width:100px">SAGT</span><div class="bar-track"><div class="bar-fill" style="width:3.5%;background:var(--ac)">225M</div></div></div>
+            <div class="bar-row"><span class="label" style="width:100px">SAGT-P</span><div class="bar-track"><div class="bar-fill" style="width:72%;background:var(--ac)">4.6B/day</div></div></div>
+          </div>
+          <p style="font-size:0.78rem;color:var(--wd);margin-top:0.5rem">Source: BIS Triennial 2022; DTCC 2024; ICMA 2024</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FOOTER ═════════════════════════════════════════════ -->
+<footer>
+  <div class="container">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:gap;gap:2rem;padding-bottom:2rem;border-bottom:1px solid var(--border);margin-bottom:1.5rem">
+      <div>
+        <div style="font-size:1.8rem;font-weight:900;color:var(--ac);letter-spacing:0.05em">SAGT</div>
+        <div style="font-size:0.85rem;color:var(--wd);margin-top:0.25rem">State-Aware Gas-Optimized Transaction Engine</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:0.85rem;color:var(--wm)">Swagnika Bhattacharjee</div>
+        <div style="font-size:0.8rem;color:var(--wd)">Global Blockchain Systems Group</div>
+        <div style="font-size:0.8rem;color:var(--wd)">IEEE Blockchain 2026</div>
+      </div>
+    </div>
+    <p style="font-size:0.8rem;text-align:center">Simulation engine: sagt_simulation_final.py &nbsp;|&nbsp; Data sources: Ferretti 2020, Victor & Luders 2019, SNAP/Leskovec 2014, BIS 2022, Digital Asset 2023, Helius Q4 2024, L2Beat 2024, Hyperledger 2023</p>
+  </div>
+</footer>
+
+<script>
+// Progress bar
+window.addEventListener('scroll',()=>{
+  const h=document.documentElement;
+  const pct=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100;
+  document.getElementById('progress').style.width=pct+'%';
+});
+
+// Intersection observer for fade-up (bars animate on scroll)
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting) e.target.classList.add('visible');
+  });
+},{threshold:0.1});
+
+// Animate bar fills
+function animateBars(){
+  document.querySelectorAll('.bar-fill').forEach(bar=>{
+    const finalW=bar.style.width;
+    bar.style.width='0%';
+    setTimeout(()=>{bar.style.width=finalW;},300);
+  });
+}
+
+// Run on load
+window.addEventListener('load',()=>{
+  setTimeout(animateBars,400);
+});
+</script>
+</body>
+</html>
